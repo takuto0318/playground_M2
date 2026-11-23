@@ -90,7 +90,9 @@ function structuralPattern(node) {
     const info = JsonAstImport.getStructuralNodeInfo(node);
     assert.ok(info, 'expected a marked structural node');
     if (info.representation === 'property-name-primary') {
-        return `${node.Attr0()}#${JSON.stringify(node.Attr1())}`;
+        return node.Attr1() === null || node.Attr1() === undefined || node.Attr1() === ''
+            ? node.Attr0()
+            : `${node.Attr0()}#${JSON.stringify(node.Attr1())}`;
     }
     return `.#${node.Attr1()}`;
 }
@@ -218,6 +220,44 @@ for (const fixture of manifest.fixtures) {
         assert.ok(TreeMatchFind(tree, structuralPattern(elements)).length > 0);
         assert.equal(TreeMatchFind(tree, 'Identifier#a').length, 1);
         assert.equal(TreeMatchFind(tree, 'Identifier#b').length, 1);
+    }
+}
+
+// Empty structural names are allowed independently only when the property name
+// is Primary. Real Acorn nodes, order, and array holes remain unchanged.
+{
+    const combinations = [
+        {
+            fieldNodeName: '',
+            fieldNodeRepresentation: 'property-name-primary',
+        },
+        {
+            listFieldNodeName: '',
+            listFieldNodeRepresentation: 'property-name-primary',
+        },
+        {
+            fieldNodeName: '',
+            listFieldNodeName: '',
+            fieldNodeRepresentation: 'property-name-primary',
+            listFieldNodeRepresentation: 'property-name-primary',
+        },
+    ];
+
+    for (const options of combinations) {
+        const { tree } = importFixture('03-array-hole', options);
+        const arrayExpression = findFirstRealNode(tree.GetRootNode(), 'ArrayExpression');
+        const elements = structuralChild(arrayExpression, 'elements');
+        const declarator = findFirstRealNode(tree.GetRootNode(), 'VariableDeclarator');
+        const id = structuralChild(declarator, 'id');
+
+        assert.equal(elements.NumChildren(), 3);
+        assert.equal(elements.NthChildNode(0).Attr1(), 'a');
+        assert.equal(elements.NthChildNode(1), null);
+        assert.equal(elements.NthChildNode(2).Attr1(), 'b');
+        assert.equal(TreeMatchFind(tree, 'Identifier#a').length, 1);
+        assert.equal(TreeMatchFind(tree, 'Identifier#b').length, 1);
+        assert.ok(TreeMatchFind(tree, structuralPattern(id)).length > 0);
+        assert.ok(TreeMatchFind(tree, structuralPattern(elements)).length > 0);
     }
 }
 

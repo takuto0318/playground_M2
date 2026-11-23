@@ -52,6 +52,29 @@ function childByStructuralProperty(root, propertyName) {
     assert.equal(root.Attr1(), 'x');
 }
 
+// Structural node names are required when they are Primary. When the original
+// property name is Primary, an empty configured name means no Secondary.
+assert.throws(
+    () => JsonAstImport.validateOptions({ fieldNodeName: '   ' }),
+    error => error.path === '$options.fieldNodeName'
+        && /non-empty string/.test(error.message)
+);
+assert.throws(
+    () => JsonAstImport.validateOptions({ listFieldNodeName: '' }),
+    error => error.path === '$options.listFieldNodeName'
+        && /non-empty string/.test(error.message)
+);
+{
+    const normalized = JsonAstImport.validateOptions({
+        fieldNodeName: '   ',
+        listFieldNodeName: '',
+        fieldNodeRepresentation: 'property-name-primary',
+        listFieldNodeRepresentation: 'property-name-primary',
+    });
+    assert.equal(normalized.fieldNodeName, '');
+    assert.equal(normalized.listFieldNodeName, '');
+}
+
 // Options UI sequence: Auto -> Key -> None -> Auto, followed by custom
 // Primary/Secondary keys. These are the exact option objects passed by the UI.
 {
@@ -432,6 +455,66 @@ assert.throws(
     });
     assert.ok(TreeMatchFind(customNames, 'left#FieldSlot').length > 0);
     assert.ok(TreeMatchFind(customNames, 'items#ListSlot').length > 0);
+
+    const emptyFieldName = JsonAstImport.importJsonAst(input, TestTree, {
+        fieldNodeName: '   ',
+        fieldNodeRepresentation: 'property-name-primary',
+    });
+    const emptyFieldRoot = emptyFieldName.GetRootNode();
+    assert.deepEqual(
+        emptyFieldRoot.ChildNodeList().map(node => [node.Attr0(), node.Attr1()]),
+        [
+            ['left', null],
+            ['right', null],
+            ['__ListField', 'items'],
+        ]
+    );
+    assert.equal(
+        JsonAstImport.getStructuralNodeInfo(
+            childByStructuralProperty(emptyFieldRoot, 'left')
+        ).nodeName,
+        ''
+    );
+    assert.equal(TreeMatchFind(emptyFieldName, 'left').length, 1);
+
+    const emptyListName = JsonAstImport.importJsonAst(input, TestTree, {
+        listFieldNodeName: ' ',
+        listFieldNodeRepresentation: 'property-name-primary',
+    });
+    const emptyListRoot = emptyListName.GetRootNode();
+    assert.deepEqual(
+        emptyListRoot.ChildNodeList().map(node => [node.Attr0(), node.Attr1()]),
+        [
+            ['__Field', 'left'],
+            ['__Field', 'right'],
+            ['items', null],
+        ]
+    );
+    assert.equal(TreeMatchFind(emptyListName, 'items').length, 1);
+    assert.equal(childByStructuralProperty(emptyListRoot, 'items').NthChildNode(1), null);
+
+    const emptyNames = JsonAstImport.importJsonAst(input, TestTree, {
+        fieldNodeName: '',
+        listFieldNodeName: '',
+        fieldNodeRepresentation: 'property-name-primary',
+        listFieldNodeRepresentation: 'property-name-primary',
+    });
+    const emptyNamesRoot = emptyNames.GetRootNode();
+    assert.deepEqual(
+        emptyNamesRoot.ChildNodeList().map(node => [node.Attr0(), node.Attr1()]),
+        [
+            ['left', null],
+            ['right', null],
+            ['items', null],
+        ]
+    );
+    assert.equal(TreeMatchFind(emptyNames, 'left').length, 1);
+    assert.equal(TreeMatchFind(emptyNames, 'right').length, 1);
+    assert.equal(TreeMatchFind(emptyNames, 'items').length, 1);
+    assert.equal(TreeMatchFind(emptyNames, 'Identifier#x').length, 1);
+    const emptyItems = childByStructuralProperty(emptyNamesRoot, 'items');
+    assert.equal(JsonAstImport.getStructuralNodeInfo(emptyItems).nodeName, '');
+    assert.equal(emptyItems.NthChildNode(1), null);
 }
 
 // A custom structural-node name may be identical to a real AST node type.
@@ -460,6 +543,27 @@ assert.throws(
 
     const ordinaryIdentifier = TreeConstruct(TestTree, 'Identifier#x').Node();
     assert.equal(JsonAstImport.isStructuralNode(ordinaryIdentifier), false);
+}
+
+// A property-name Primary wrapper remains distinguishable from a real node
+// with the same Primary even when the wrapper has no Secondary.
+{
+    const root = rootOf({
+        type: 'Root',
+        left: { type: 'left', name: 'real' },
+    }, {
+        fieldNodeName: '',
+        fieldNodeRepresentation: 'property-name-primary',
+    });
+    const wrapper = childByStructuralProperty(root, 'left');
+    const realNode = wrapper.NthChildNode(0);
+
+    assert.equal(wrapper.Attr0(), 'left');
+    assert.equal(wrapper.Attr1(), null);
+    assert.equal(realNode.Attr0(), 'left');
+    assert.equal(JsonAstImport.isStructuralNode(wrapper), true);
+    assert.equal(JsonAstImport.isStructuralNode(realNode), false);
+    assert.equal(JsonAstImport.isStructuralNode(TreeConstruct(TestTree, 'left').Node()), false);
 }
 
 // Invalid settings fail before conversion. Runtime classifier failures retain

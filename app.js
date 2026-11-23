@@ -2677,10 +2677,8 @@ function updateJsonAstDetectionVisibility() {
 }
 
 function updateJsonAstStructuralExamples() {
-    const fieldName = document.getElementById('json-ast-field-node-name').value.trim()
-        || '__Field';
-    const listFieldName = document.getElementById('json-ast-list-field-node-name').value.trim()
-        || '__ListField';
+    const fieldName = document.getElementById('json-ast-field-node-name').value.trim();
+    const listFieldName = document.getElementById('json-ast-list-field-node-name').value.trim();
     const fieldRepresentation = document.getElementById(
         'json-ast-field-node-representation'
     ).value;
@@ -2690,12 +2688,12 @@ function updateJsonAstStructuralExamples() {
 
     document.getElementById('json-ast-field-node-example').textContent =
         fieldRepresentation === 'property-name-primary'
-            ? `left#${fieldName}`
-            : `${fieldName}#left`;
+            ? fieldName ? `left#${fieldName}` : 'left'
+            : fieldName ? `${fieldName}#left` : 'Node name is required';
     document.getElementById('json-ast-list-field-node-example').textContent =
         listFieldRepresentation === 'property-name-primary'
-            ? `items#${listFieldName}`
-            : `${listFieldName}#items`;
+            ? listFieldName ? `items#${listFieldName}` : 'items'
+            : listFieldName ? `${listFieldName}#items` : 'Node name is required';
 }
 
 function setJsonAstOptionsInDialog(settings) {

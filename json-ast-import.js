@@ -115,21 +115,32 @@
             .map(key => key.trim())
             .filter(Boolean);
 
-        for (const optionName of ['fieldNodeName', 'listFieldNodeName']) {
-            if (typeof options[optionName] !== 'string' || !options[optionName].trim()) {
-                throw new JsonAstImportError(
-                    `${optionName} must be a non-empty string`,
-                    `$options.${optionName}`
-                );
-            }
-            options[optionName] = options[optionName].trim();
-        }
-
         for (const optionName of ['fieldNodeRepresentation', 'listFieldNodeRepresentation']) {
             if (!['node-name-primary', 'property-name-primary'].includes(options[optionName])) {
                 throw new JsonAstImportError(
                     `${optionName} must be node-name-primary or property-name-primary`,
                     `$options.${optionName}`
+                );
+            }
+        }
+
+        const structuralNameOptions = [
+            ['fieldNodeName', 'fieldNodeRepresentation'],
+            ['listFieldNodeName', 'listFieldNodeRepresentation'],
+        ];
+        for (const [nameOption, representationOption] of structuralNameOptions) {
+            if (typeof options[nameOption] !== 'string') {
+                throw new JsonAstImportError(
+                    `${nameOption} must be a string`,
+                    `$options.${nameOption}`
+                );
+            }
+            options[nameOption] = options[nameOption].trim();
+            if (options[representationOption] === 'node-name-primary'
+                && !options[nameOption]) {
+                throw new JsonAstImportError(
+                    `${nameOption} must be a non-empty string when the node name is Primary`,
+                    `$options.${nameOption}`
                 );
             }
         }
@@ -410,7 +421,7 @@
             : options.listFieldNodeRepresentation;
         const propertyNameIsPrimary = representation === 'property-name-primary';
         const primary = propertyNameIsPrimary ? propertyName : nodeName;
-        const secondary = propertyNameIsPrimary ? nodeName : propertyName;
+        const secondary = propertyNameIsPrimary ? nodeName || null : propertyName;
         const attributes = createTreeAttributes(
             TreeClass,
             primary,
