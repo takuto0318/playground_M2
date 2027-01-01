@@ -301,17 +301,6 @@ function restoreTreeViewScrollAfterRender(treeScroll) {
     pendingTreeViewScrollRestore = null;
 }
 
-function normalizePatternInput(pattern) {
-    if (!pattern) return pattern;
-
-    // AST import 用の疑似ノード名は利用者に見せず、任意ノード + field値として扱う。
-    // __ListField#body / "__ListField"#body はどちらも .#body として実行する。
-    return pattern.replace(
-        /(^|[\s>(|~])(?:"(?:__Field|__ListField|__Null)"|__(?:Field|ListField|Null))(?=($|[\s#)>+*|]))/g,
-        (_, prefix) => `${prefix}.`
-    );
-}
-
 // 選択中のマッチモードを取得する
 function getMatchMode() {// どのマッチモードのラジオボタンが選択されているかを調べて、その値を返す。選択されていなければデフォルトで 'TreeMatchFind' を返す
     for (const radio of matchModeRadios) {
@@ -401,7 +390,7 @@ function clearMatchResultState() {
 // パターンマッチングを実行する
 // この関数は「入力の取得」「ツリー構築」「履歴保存」「実行関数の振り分け」
 function executeMatch() {
-    const pattern = normalizePatternInput(patternInput.value.trim());// パターン入力から余分な空白を取り除いて読み取る
+    const pattern = patternInput.value.trim();// パターン入力から余分な空白を取り除いて読み取る
     const targetStr = getCurrentTargetInputText();// Code モードでは start/end がずれないよう原文を使う
     const hasTarget = hasTargetForCurrentSource(targetStr);
 
@@ -3805,7 +3794,7 @@ const originalExecuteMatch = executeMatch;// 元の executeMatch を保存して
 function executeMatchWithTree() {
     // console.log('🎯 executeMatchWithTree called');
 
-    const pattern   = normalizePatternInput(patternInput.value.trim());
+    const pattern = patternInput.value.trim();
     const targetStr = getCurrentTargetInputText();
     const hasTarget = hasTargetForCurrentSource(targetStr);
 
